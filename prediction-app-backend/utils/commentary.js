@@ -72,7 +72,22 @@ async function buildWeekSummary(season, matchweek, memberIds) {
 
 // Generate and store one league's pundit report for a finished gameweek.
 // Returns the Commentary doc, or null if not ready / not eligible.
-async function generateCommentary(league, matchweek, season = CURRENT_SEASON) {
+// If several players open the results at once, they all share one request
+// instead of each paying for a report.
+const inProgress = new Map();
+
+function generateCommentary(league, matchweek, season = CURRENT_SEASON) {
+  const key = `${league._id}:${season}:${matchweek}`;
+  if (!inProgress.has(key)) {
+    inProgress.set(
+      key,
+      writeCommentary(league, matchweek, season).finally(() => inProgress.delete(key))
+    );
+  }
+  return inProgress.get(key);
+}
+
+async function writeCommentary(league, matchweek, season) {
   if (!process.env.XAI_API_KEY) return null;
 
   const existing = await Commentary.findOne({

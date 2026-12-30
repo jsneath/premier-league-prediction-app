@@ -40,6 +40,7 @@ async function updateAllScores() {
       season: CURRENT_SEASON,
     });
 
+    const ops = [];
     for (const predDoc of predictions) {
       let totalPoints = 0;
 
@@ -57,12 +58,16 @@ async function updateAllScores() {
         if (points !== null) totalPoints += points;
       }
 
-      await Score.findOneAndUpdate(
-        { userId: predDoc.userId, season: CURRENT_SEASON, matchweek },
-        { $set: { points: totalPoints } },
-        { upsert: true }
-      );
+      ops.push({
+        updateOne: {
+          filter: { userId: predDoc.userId, season: CURRENT_SEASON, matchweek },
+          update: { $set: { points: totalPoints } },
+          upsert: true,
+        },
+      });
     }
+    // One round trip per gameweek rather than one per player
+    if (ops.length > 0) await Score.bulkWrite(ops);
   }
 }
 

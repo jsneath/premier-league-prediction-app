@@ -85,6 +85,23 @@ function Fixtures() {
     return () => { cancelled = true; };
   }, [selectedWeek]);
 
+  // Keep scores moving while a match is on and the page is visible
+  const anyInPlay = fixtures.some((f) => {
+    const since = Date.now() - new Date(f.date).getTime();
+    return since >= 0 && since < 3 * 60 * 60 * 1000 && !["FT","AET","PEN","PST","CANC","ABD","AWD","WO"].includes(f.status?.short);
+  });
+  useEffect(() => {
+    if (!anyInPlay) return;
+    let cancelled = false;
+    const id = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      getWeekFixtures(selectedWeek)
+        .then((data) => { if (!cancelled) setFixtures(data); })
+        .catch(() => {});
+    }, 2 * 60 * 1000);
+    return () => { cancelled = true; clearInterval(id); };
+  }, [anyInPlay, selectedWeek]);
+
   useEffect(() => {
     if (tab !== "upcoming") return;
     setUpcomingLoading(true);

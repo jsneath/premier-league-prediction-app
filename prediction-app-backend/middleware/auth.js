@@ -39,14 +39,14 @@ const loginIpLimiter = rateLimit({ ...loginLimitOptions, max: 50 });
 const registerLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour
   max: 10, // 10 accounts per IP per hour
-  message: "Too many accounts created from this IP, please try again later",
+  message: { message: "Too many accounts created from this IP, please try again later" },
 });
 
 // Rate limiter for password reset emails (protects Gmail sending limits)
 const forgotPasswordLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour
   max: 5, // 5 reset requests per IP per hour
-  message: "Too many password reset requests, please try again later",
+  message: { message: "Too many password reset requests, please try again later" },
 });
 
 // Account changes ask for the current password, so throttle them the same way
@@ -54,7 +54,7 @@ const forgotPasswordLimiter = rateLimit({
 const accountLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
-  message: "Too many account update attempts, please try again later",
+  message: { message: "Too many account update attempts, please try again later" },
 });
 
 // Register route
@@ -100,7 +100,7 @@ router.post(
       if (existingEmail) {
         return res.status(400).json({ msg: "Email already in use" });
       }
-      user = new User({
+      const user = new User({
         username,
         password: await bcrypt.hash(password, 10),
         email,

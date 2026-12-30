@@ -5,6 +5,7 @@ import LeaguePicker from "../components/LeaguePicker";
 import { useMyLeagues } from "../hooks/useMyLeagues";
 import api from "../api/axios";
 import { getCurrentGameweek } from "../api/fixtures";
+import { withRanks } from "../utils/rank";
 import Typewriter from "../components/Typewriter";
 
 function GameweekReview() {
@@ -81,7 +82,15 @@ function GameweekReview() {
 
   const { fixtures = [], lockedFixtureIds = [], users = [] } = data || {};
   const lockedSet = new Set(lockedFixtureIds);
-  const sortedUsers = [...users].sort((a, b) => b.weeklyTotal - a.weeklyTotal);
+  const sortedUsers = withRanks(
+    [...users].sort((a, b) => b.weeklyTotal - a.weeklyTotal),
+    (u) => u.weeklyTotal
+  );
+  // Only crown someone once they've scored, and share it if it's a tie
+  const leaders = sortedUsers.filter((u) => u.rank === 1 && u.weeklyTotal > 0);
+  const weekOver =
+    fixtures.length > 0 &&
+    fixtures.every((f) => ["FT", "AET", "PEN"].includes(f.status?.short));
 
   return (
     <div>
@@ -179,8 +188,11 @@ function GameweekReview() {
             <div className="card mb-4">
               <div className="card-header fw-bold">
                 GW{selectedWeek} Points
-                {sortedUsers[0] && (
-                  <span className="motm-chip">Player of the week · {sortedUsers[0].username}</span>
+                {leaders.length > 0 && (
+                  <span className="motm-chip">
+                    {weekOver ? "Player of the week" : "Leading so far"} ·{" "}
+                    {leaders.map((u) => u.username).join(" & ")}
+                  </span>
                 )}
               </div>
               <div className="table-responsive">
@@ -193,12 +205,12 @@ function GameweekReview() {
                     </tr>
                   </thead>
                   <tbody>
-                    {sortedUsers.map((u, i) => (
+                    {sortedUsers.map((u) => (
                       <tr
                         key={u.userId}
-                        className={i < 3 ? `podium-${i + 1}` : ""}
+                        className={u.rank <= 3 ? `podium-${u.rank}` : ""}
                       >
-                        <td><span className={`rank-badge ${i < 3 ? `rank-${i + 1}` : "rank-other"}`}>{i + 1}</span></td>
+                        <td><span className={`rank-badge ${u.rank <= 3 ? `rank-${u.rank}` : "rank-other"}`}>{u.rank}</span></td>
                         <td>{u.username}</td>
                         <td className="points-value">{u.weeklyTotal}</td>
                       </tr>

@@ -1,5 +1,6 @@
 const express = require("express");
 const router = express.Router();
+const rateLimit = require("express-rate-limit");
 const verifyToken = require("../middleware/verifyToken");
 const refreshFixtures = require("../utils/refreshFixtures");
 const { getSeasonFixtures } = require("../utils/fixtureCache");
@@ -71,9 +72,17 @@ router.get("/upcoming", async (req, res) => {
   }
 });
 
+// Shared by everyone: each refresh spends one call of the daily API quota
+const refreshLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 2,
+  keyGenerator: () => "all",
+  message: { message: "Fixtures were refreshed recently, please try again later" },
+});
+
 // POST /api/fixtures/refresh - Manual sync from API-Football (logged-in users only,
 // so strangers can't burn the free API quota)
-router.post("/refresh", verifyToken, async (req, res) => {
+router.post("/refresh", verifyToken, refreshLimiter, async (req, res) => {
   try {
     const count = await refreshFixtures();
     res.json({ message: `Refreshed ${count} fixtures` });

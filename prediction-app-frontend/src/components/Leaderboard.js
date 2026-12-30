@@ -1,4 +1,5 @@
 import CountUp from "./CountUp";
+import { withRanks } from "../utils/rank";
 
 function RankBadge({ rank }) {
   if (rank <= 3) return <span className={`rank-badge rank-${rank}`}>{rank}</span>;
@@ -23,10 +24,17 @@ function Avatar({ name }) {
   );
 }
 
-function Leaderboard({ scores, currentUserId }) {
+// `limit` shows only the first few players, plus the current user if they are
+// further down.
+function Leaderboard({ scores, currentUserId, limit }) {
   if (!scores || scores.length === 0) {
     return <p className="text-muted mb-0">No players yet.</p>;
   }
+
+  const ranked = withRanks(scores, (s) => s.totalPoints);
+  const shown = limit
+    ? ranked.filter((s, i) => i < limit || s._id === currentUserId)
+    : ranked;
 
   return (
     <div className="table-responsive">
@@ -39,12 +47,12 @@ function Leaderboard({ scores, currentUserId }) {
           </tr>
         </thead>
         <tbody>
-          {scores.map((entry, idx) => {
+          {shown.map((entry) => {
             const isMe = entry._id === currentUserId;
-            const podium = idx < 3 ? `podium-${idx + 1}` : "";
+            const podium = entry.rank <= 3 ? `podium-${entry.rank}` : "";
             return (
               <tr key={entry._id} className={podium}>
-                <td><RankBadge rank={idx + 1} /></td>
+                <td><RankBadge rank={entry.rank} /></td>
                 <td>
                   <span className="d-inline-flex align-items-center gap-2">
                     <Avatar name={entry.username} />

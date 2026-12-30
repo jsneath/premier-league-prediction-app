@@ -7,6 +7,7 @@ import Reveal from "../components/Reveal";
 import Crest from "../components/Crest";
 import KickoffTicker from "../components/KickoffTicker";
 import Jumbotron from "../components/Jumbotron";
+import PicksReminder from "../components/PicksReminder";
 import SeasonTrack from "../components/SeasonTrack";
 import { useMyLeagues } from "../hooks/useMyLeagues";
 import api from "../api/axios";
@@ -89,6 +90,7 @@ function Home() {
         <KickoffTicker />
       </div>
 
+      {user && <PicksReminder matchweek={currentWeek} />}
       <SeasonTrack currentWeek={currentWeek} seasonLabel={seasonLabel} />
       <Jumbotron />
 
@@ -158,7 +160,7 @@ function Home() {
                 <div className="p-4 text-muted">No scores yet. Start predicting!</div>
               ) : (
                 <>
-                  <Leaderboard scores={scores.slice(0, 5)} currentUserId={user?.id} />
+                  <Leaderboard scores={scores} currentUserId={user?.id} limit={5} />
                   {leagues.length > 1 && (
                     <div className="p-3 pt-2" style={{ borderTop: "1px solid var(--border)" }}>
                       <LeaguePicker leagues={leagues} leagueId={leagueId} onChange={setLeagueId} />

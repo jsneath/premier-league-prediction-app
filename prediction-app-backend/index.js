@@ -7,6 +7,8 @@ const Prediction = require("./models/Prediction");
 const Score = require("./models/Score");
 const Commentary = require("./models/Commentary");
 const refreshFixtures = require("./utils/refreshFixtures");
+const { getSeasonFixtures } = require("./utils/fixtureCache");
+const { matchInPlay } = require("./utils/matchWindow");
 const { updateAllScores } = require("./utils/scoring");
 const { generateMissingCommentaries } = require("./utils/commentary");
 require("dotenv").config();
@@ -85,7 +87,10 @@ const ensureIndexes = async () => {
   await Commentary.syncIndexes();
 };
 
+let syncing = false;
 const syncFixturesAndScores = async () => {
+  if (syncing) return; // the last run is still going
+  syncing = true;
   try {
     console.log("Refreshing fixtures...");
     const count = await refreshFixtures();
@@ -95,6 +100,8 @@ const syncFixturesAndScores = async () => {
     await generateMissingCommentaries();
   } catch (err) {
     console.error("Error refreshing fixtures/scores:", err);
+  } finally {
+    syncing = false;
   }
 };
 
@@ -111,6 +118,16 @@ mongoose
 
 // Refresh fixtures + recalculate scores every hour
 cron.schedule("0 * * * *", syncFixturesAndScores);
+
+// ...and every 15 minutes in between while a match is being played. Limited to
+// match times to stay well inside the API-Football daily quota.
+cron.schedule("15,30,45 * * * *", async () => {
+  try {
+    if (matchInPlay(await getSeasonFixtures())) await syncFixturesAndScores();
+  } catch (err) {
+    console.error("Match-time refresh error:", err);
+  }
+});
 
 app.use("/api/auth", require("./middleware/auth"));
 app.use("/api/fixtures", require("./routes/fixtures"));
