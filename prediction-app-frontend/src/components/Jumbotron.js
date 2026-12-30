@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import api from "../api/axios";
+import { getCurrentGameweek, getWeekFixtures } from "../api/fixtures";
 import LockCountdown from "./LockCountdown";
 
 const LIVE = ["1H", "HT", "2H", "ET", "BT", "P", "LIVE"];
@@ -9,11 +9,10 @@ function Jumbotron() {
   const [fixture, setFixture] = useState(null);
 
   useEffect(() => {
-    api
-      .get("/api/fixtures/current")
-      .then((res) => api.get(`/api/fixtures?matchweek=${res.data.matchweek}`))
-      .then((res) => {
-        const list = Array.isArray(res.data) ? res.data : [];
+    getCurrentGameweek()
+      .then((data) => data.fixtures || getWeekFixtures(data.matchweek))
+      .then((data) => {
+        const list = Array.isArray(data) ? data : [];
         const on = list.find((f) => LIVE.includes(f.status?.short));
         if (on) {
           setFixture(on);

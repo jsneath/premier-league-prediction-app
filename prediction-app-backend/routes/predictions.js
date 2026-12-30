@@ -71,11 +71,14 @@ router.post("/", auth, async (req, res) => {
       filledIn,
       clearedOut,
       doubleCount,
+      lockedOut,
     } = result;
 
     if (filledIn === 0 && clearedOut === 0) {
       return res.status(400).json({
-        message: "Nothing to save — enter a score for at least one match.",
+        message: lockedOut > 0
+          ? "Not saved: that match has already locked."
+          : "Nothing to save — enter a score for at least one match.",
       });
     }
 
@@ -121,6 +124,12 @@ router.post("/", auth, async (req, res) => {
       if (doubleCount === 0) {
         msg += " Don't forget your ⚡ double points pick.";
       }
+    }
+
+    if (lockedOut > 0) {
+      msg += ` ${lockedOut} match${lockedOut !== 1 ? "es" : ""} had already locked, so ${
+        lockedOut !== 1 ? "those changes weren't" : "that change wasn't"
+      } saved.`;
     }
 
     res.json({

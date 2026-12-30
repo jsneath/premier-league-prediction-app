@@ -13,7 +13,8 @@ const isBlank = (v) => v === "" || v === null || v === undefined;
 //
 // Pure function (no database access) so the behaviour can be tested directly.
 // Returns { error } on invalid input, otherwise
-// { predictions, filledIn, clearedOut, doubleCount }.
+// { predictions, filledIn, clearedOut, doubleCount, lockedOut }, where
+// lockedOut counts changes that were ignored because the match had locked.
 function mergePredictions({ existing = [], submitted = [], openFixtureIds }) {
   const open =
     openFixtureIds instanceof Set ? openFixtureIds : new Set(openFixtureIds);
@@ -30,10 +31,24 @@ function mergePredictions({ existing = [], submitted = [], openFixtureIds }) {
 
   let filledIn = 0;
   let clearedOut = 0;
+  let lockedOut = 0;
 
   for (const pred of submitted) {
     const fid = String(pred.fixtureId);
-    if (!open.has(fid)) continue; // locked: never modify
+    if (!open.has(fid)) {
+      // locked: never modify, but notice if they tried to change it
+      const saved = merged.get(fid);
+      const blank =
+        isBlank(pred.predictedHomeScore) || isBlank(pred.predictedAwayScore);
+      const changed = blank
+        ? !!saved
+        : !saved ||
+          Number(pred.predictedHomeScore) !== saved.predictedHomeScore ||
+          Number(pred.predictedAwayScore) !== saved.predictedAwayScore ||
+          !!pred.isDoublePoints !== saved.isDoublePoints;
+      if (changed) lockedOut++;
+      continue;
+    }
 
     if (isBlank(pred.predictedHomeScore) || isBlank(pred.predictedAwayScore)) {
       if (merged.delete(fid)) clearedOut++;
@@ -62,13 +77,18 @@ function mergePredictions({ existing = [], submitted = [], openFixtureIds }) {
   const doubleCount = predictions.filter((p) => p.isDoublePoints).length;
 
   if (doubleCount > 1) {
+    const doubleLocked = predictions.some(
+      (p) => p.isDoublePoints && !open.has(String(p.fixtureId))
+    );
     return {
-      error:
+      error: doubleLocked
+        ? "Your double points match has already locked, so it can't be moved. Unpick the new one and try again."
+        :
         "You can only pick one double points match per week. Unpick one and try again.",
     };
   }
 
-  return { predictions, filledIn, clearedOut, doubleCount };
+  return { predictions, filledIn, clearedOut, doubleCount, lockedOut };
 }
 
 module.exports = { mergePredictions };

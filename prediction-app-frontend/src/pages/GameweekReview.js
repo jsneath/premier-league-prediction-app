@@ -4,6 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import LeaguePicker from "../components/LeaguePicker";
 import { useMyLeagues } from "../hooks/useMyLeagues";
 import api from "../api/axios";
+import { getCurrentGameweek } from "../api/fixtures";
 import Typewriter from "../components/Typewriter";
 
 function GameweekReview() {
@@ -27,14 +28,17 @@ function GameweekReview() {
   }, [authLoading, user, navigate]);
 
   useEffect(() => {
-    api.get("/api/fixtures/current").then((res) => {
-      setCurrentWeek(res.data.matchweek);
-      if (!matchweekParam) setSelectedWeek(res.data.matchweek);
-    });
+    getCurrentGameweek()
+      .then((data) => {
+        setCurrentWeek(data.matchweek);
+        if (!matchweekParam) setSelectedWeek(data.matchweek);
+      })
+      .catch(() => {});
   }, [matchweekParam]);
 
   useEffect(() => {
     if (!selectedWeek || !user || !leagueId) return;
+    let cancelled = false; // ignore replies for a week they've moved on from
     setLoading(true);
     setError(null);
     setData(null);
@@ -42,23 +46,28 @@ function GameweekReview() {
     api
       .get(`/api/predictions/matchweek/${selectedWeek}/all?leagueId=${leagueId}`)
       .then((res) => {
+        if (cancelled) return;
         setData(res.data);
         setLoading(false);
       })
       .catch((err) => {
+        if (cancelled) return;
         setError(err.response?.data?.message || "Could not load predictions.");
         setLoading(false);
       });
 
     api
       .get(`/api/commentary/${selectedWeek}?leagueId=${leagueId}`)
-      .then((res) => setCommentary(res.data))
+      .then((res) => { if (!cancelled) setCommentary(res.data); })
       .catch(() => {
+        if (cancelled) return;
         api
           .post(`/api/commentary/${selectedWeek}/generate?leagueId=${leagueId}`)
-          .then((res) => setCommentary(res.data))
+          .then((res) => { if (!cancelled) setCommentary(res.data); })
           .catch(() => {});
       });
+
+    return () => { cancelled = true; };
   }, [selectedWeek, user, leagueId]);
 
   const changeWeek = (delta) => {

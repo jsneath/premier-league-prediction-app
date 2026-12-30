@@ -10,6 +10,7 @@ import Jumbotron from "../components/Jumbotron";
 import SeasonTrack from "../components/SeasonTrack";
 import { useMyLeagues } from "../hooks/useMyLeagues";
 import api from "../api/axios";
+import { getCurrentGameweek } from "../api/fixtures";
 
 function Home() {
   const { user } = useAuth();
@@ -21,10 +22,10 @@ function Home() {
   const [scoresError, setScoresError] = useState(false);
 
   useEffect(() => {
-    api.get("/api/fixtures/current")
-      .then((res) => {
-        setCurrentWeek(res.data.matchweek);
-        setSeasonLabel(res.data.seasonLabel);
+    getCurrentGameweek()
+      .then((data) => {
+        setCurrentWeek(data.matchweek);
+        setSeasonLabel(data.seasonLabel);
       })
       .catch(() => {});
   }, []);

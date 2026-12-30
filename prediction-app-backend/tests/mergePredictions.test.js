@@ -93,7 +93,7 @@ check("cannot add a second double when one is already locked in",
     submitted: [score("m1", 2, 2, true)],
     openFixtureIds: ALL,
   })),
-  { error: "You can only pick one double points match per week. Unpick one and try again." });
+  { error: "Your double points match has already locked, so it can't be moved. Unpick the new one and try again." });
 
 console.log("\n--- Locked matches are protected ---");
 
@@ -120,6 +120,24 @@ for (const [label, h, a] of [["negative", -1, 0], ["absurd", 500, 0], ["not a nu
     summary(mergePredictions({ existing: [], submitted: [score("m1", h, a)], openFixtureIds: ALL })),
     { error: "Scores must be whole numbers between 0 and 99." });
 }
+
+console.log("\n--- Matches that lock mid-edit ---");
+
+check("changing a locked pick is ignored and reported",
+  (({ predictions, lockedOut }) => [predictions[0].predictedHomeScore, lockedOut])(mergePredictions({
+    existing: [score("m4", 1, 0)],
+    submitted: [score("m4", 3, 0), score("m1", 1, 1)],
+    openFixtureIds: ALL,
+  })),
+  [1, 1]);
+
+check("resending an unchanged locked pick is not reported",
+  mergePredictions({
+    existing: [score("m4", 1, 0, true)],
+    submitted: [score("m4", 1, 0, true), score("m1", 1, 1)],
+    openFixtureIds: ALL,
+  }).lockedOut,
+  0);
 
 console.log("\n" + pass + " passed, " + fail + " failed\n");
 process.exit(fail === 0 ? 0 : 1);

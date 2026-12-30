@@ -2,6 +2,9 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import api from "../api/axios";
+import {
+  getCurrentGameweek, getWeekFixtures, lastSeenFixtures, lastSeenGameweek,
+} from "../api/fixtures";
 import FlipScore from "../components/FlipScore";
 
 function FixtureRow({ f }) {
@@ -46,25 +49,40 @@ function Fixtures() {
   const [tab, setTab] = useState("matchweek");
   const [fixtures, setFixtures] = useState([]);
   const [upcomingFixtures, setUpcomingFixtures] = useState([]);
-  const [currentWeek, setCurrentWeek] = useState(null);
-  const [selectedWeek, setSelectedWeek] = useState(null);
+  const [currentWeek, setCurrentWeek] = useState(lastSeenGameweek);
+  const [selectedWeek, setSelectedWeek] = useState(lastSeenGameweek);
   const [loading, setLoading] = useState(true);
   const [upcomingLoading, setUpcomingLoading] = useState(false);
   const [error, setError] = useState(null);
   const { user } = useAuth();
 
   useEffect(() => {
-    api.get("/api/fixtures/current")
-      .then((res) => { setCurrentWeek(res.data.matchweek); setSelectedWeek(res.data.matchweek); })
-      .catch(() => { setError("Could not load fixtures"); setLoading(false); });
+    const opened = lastSeenGameweek();
+    getCurrentGameweek()
+      .then((data) => {
+        setCurrentWeek(data.matchweek);
+        // Move to the new gameweek, unless they've already browsed elsewhere
+        setSelectedWeek((w) => (w === null || w === opened ? data.matchweek : w));
+      })
+      .catch(() => {
+        if (opened === null) { setError("Could not load fixtures"); setLoading(false); }
+      });
   }, []);
 
   useEffect(() => {
     if (selectedWeek === null) return;
-    setLoading(true); setError(null);
-    api.get(`/api/fixtures?matchweek=${selectedWeek}`)
-      .then((res) => { setFixtures(res.data); setLoading(false); })
-      .catch(() => { setError("Could not load fixtures"); setLoading(false); });
+    let cancelled = false; // ignore replies for a week they've moved on from
+    const seen = lastSeenFixtures(selectedWeek);
+    setError(null);
+    setFixtures(seen || []);
+    setLoading(!seen);
+    getWeekFixtures(selectedWeek)
+      .then((data) => { if (!cancelled) { setFixtures(data); setLoading(false); } })
+      .catch(() => {
+        if (cancelled || seen) return;
+        setError("Could not load fixtures"); setLoading(false);
+      });
+    return () => { cancelled = true; };
   }, [selectedWeek]);
 
   useEffect(() => {

@@ -6,7 +6,7 @@ function KickoffTicker() {
 
   useEffect(() => {
     api
-      .get("/api/fixtures/upcoming")
+      .get("/api/fixtures/upcoming?limit=8")
       .then((res) => {
         const next = (Array.isArray(res.data) ? res.data : [])
           .slice(0, 8)

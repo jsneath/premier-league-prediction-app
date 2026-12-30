@@ -1,11 +1,12 @@
 import { Link } from "react-router-dom";
 
 function SeasonTrack({ currentWeek, seasonLabel }) {
-  const week = Number(currentWeek) || 1;
+  const known = Number(currentWeek) || null;
+  const week = known || 1;
   return (
     <div className="season-track" aria-label="Season progress">
       <div className="season-track-meta">
-        <span>GW {week}<em>/38</em></span>
+        <span>GW {known || "–"}<em>/38</em></span>
         {seasonLabel ? <span className="season-track-year">{seasonLabel}</span> : null}
       </div>
       <div className="season-track-pitch">
@@ -13,7 +14,7 @@ function SeasonTrack({ currentWeek, seasonLabel }) {
         <div className="season-track-line" />
         {Array.from({ length: 38 }, (_, i) => {
           const n = i + 1;
-          const state = n < week ? "done" : n === week ? "now" : "soon";
+          const state = !known ? "soon" : n < week ? "done" : n === week ? "now" : "soon";
           return (
             <Link
               key={n}

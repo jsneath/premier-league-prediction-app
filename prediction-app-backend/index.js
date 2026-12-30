@@ -18,11 +18,12 @@ const app = express();
 app.set("trust proxy", 1);
 
 app.use(
-  cors(
-    process.env.FRONTEND_URL
-      ? { origin: process.env.FRONTEND_URL }
-      : undefined
-  )
+  cors({
+    ...(process.env.FRONTEND_URL ? { origin: process.env.FRONTEND_URL } : {}),
+    // Let browsers remember the permission check for 2 hours. Otherwise nearly
+    // every signed-in request makes two round trips instead of one.
+    maxAge: 7200,
+  })
 );
 app.use(express.json());
 

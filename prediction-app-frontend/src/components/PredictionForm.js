@@ -5,6 +5,8 @@ import LockCountdown from "./LockCountdown";
 import SaveBurst from "./SaveBurst";
 import PitchLean from "./PitchLean";
 
+const ONE_HOUR_MS = 60 * 60 * 1000;
+
 const isBlankScore = (v) => v === "" || v === null || v === undefined;
 
 // Blank is "no pick". 0 is a real 0–0 style pick. First + from blank
@@ -79,12 +81,24 @@ const PredictionForm = ({ fixtures, matchweek }) => {
   const [submitting, setSubmitting] = useState(false);
   const [savedAt, setSavedAt] = useState(null);
   const [burst, setBurst] = useState(0);
+  const [loadState, setLoadState] = useState("loading"); // loading | ready | failed
+  const [attempt, setAttempt] = useState(0);
+  const [now, setNow] = useState(Date.now());
+
+  // Keeps locks accurate if the page is left open as a deadline passes
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 5000);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
     const token = localStorage.getItem("token");
     if (!token) { setMessage("login"); return; }
 
+    let cancelled = false;
+    setLoadState("loading");
     api.get(`/api/predictions/${matchweek}`).then((res) => {
+      if (cancelled) return;
       const existing = res.data.predictions || [];
       setDeadlines(res.data.deadlines || []);
       setPredictions(
@@ -100,14 +114,14 @@ const PredictionForm = ({ fixtures, matchweek }) => {
           };
         })
       );
-    }).catch((err) => {
-      setMessage(err.response?.data?.message || "Could not load predictions.");
-      setMessageType("danger");
-      setPredictions(fixtures.map((f) => ({
-        fixtureId: f._id, predictedHomeScore: "", predictedAwayScore: "", isDoublePoints: false,
-      })));
+      setLoadState("ready");
+    }).catch(() => {
+      // Never fall back to an empty form: saving it would wipe existing picks
+      if (!cancelled) setLoadState("failed");
     });
-  }, [fixtures, matchweek]);
+
+    return () => { cancelled = true; };
+  }, [fixtures, matchweek, attempt]);
 
   const nudgeScore = (idx, field, delta) => {
     if (isLocked(fixtures[idx]._id)) return;
@@ -145,10 +159,14 @@ const PredictionForm = ({ fixtures, matchweek }) => {
 
   const isLocked = (fixtureId) => {
     const dl = deadlines.find((d) => d.fixtureId === fixtureId);
-    return dl ? dl.locked : false;
+    if (!dl) return false;
+    return dl.locked || new Date(dl.kickoff).getTime() - now <= ONE_HOUR_MS;
   };
 
   const allLocked = deadlines.length > 0 && fixtures.every((f) => isLocked(f._id));
+
+  // Once the double points match has locked, the pick can't be moved.
+  const doubleLocked = predictions.some((p) => p?.isDoublePoints && isLocked(p.fixtureId));
 
   // Both handlers use the functional form of setState so rapid clicks always
   // act on the latest values rather than a stale render's copy.
@@ -165,7 +183,7 @@ const PredictionForm = ({ fixtures, matchweek }) => {
   // Clicking the selected match again clears the pick, so you're never forced
   // into a double before you're ready to choose one.
   const handleDoubleChange = (idx) => {
-    if (isLocked(fixtures[idx]._id)) return;
+    if (isLocked(fixtures[idx]._id) || doubleLocked) return;
     setPredictions((prev) => {
       const alreadyPicked = prev[idx]?.isDoublePoints;
       return prev.map((p, i) => ({
@@ -205,6 +223,31 @@ const PredictionForm = ({ fixtures, matchweek }) => {
     return (
       <div className="alert alert-warning">
         Please <a href="/login" className="alert-link">log in</a> to make predictions.
+      </div>
+    );
+  }
+
+  if (loadState === "loading") {
+    return (
+      <div className="text-center py-5">
+        <div className="spinner-border" role="status">
+          <span className="visually-hidden">Loading your picks...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (loadState === "failed") {
+    return (
+      <div className="alert alert-danger">
+        Couldn't load your saved picks, so the form is hidden to keep them safe.
+        <button
+          type="button"
+          className="btn btn-outline-danger btn-sm ms-3"
+          onClick={() => setAttempt((n) => n + 1)}
+        >
+          Retry
+        </button>
       </div>
     );
   }
@@ -344,13 +387,17 @@ const PredictionForm = ({ fixtures, matchweek }) => {
                   // it impossible to un-pick your double.
                   onClick={() => handleDoubleChange(idx)}
                   onChange={() => {}}
-                  disabled={locked}
+                  disabled={locked || doubleLocked}
                   style={{ accentColor: "var(--gold)" }}
                 />
                 <span className="double-points-label">
                   ⚡ Double Points
                   <span className="double-points-hint">
-                    {pred?.isDoublePoints
+                    {doubleLocked
+                      ? pred?.isDoublePoints
+                        ? "— locked in"
+                        : "— already used on a locked match"
+                      : pred?.isDoublePoints
                       ? "— click again to un-pick"
                       : "— pick one match to double your points this week"}
                   </span>

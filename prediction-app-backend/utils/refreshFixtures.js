@@ -1,6 +1,7 @@
 const axios = require("axios");
 const Fixture = require("../models/Fixture");
 const { CURRENT_SEASON } = require("./season");
+const { clearFixtureCache } = require("./fixtureCache");
 
 // Pull the full season's fixtures from API-Football and upsert into MongoDB.
 // League/season are configurable so next season only needs an env change.
@@ -48,6 +49,7 @@ async function refreshFixtures() {
 
   if (ops.length > 0) {
     await Fixture.bulkWrite(ops);
+    clearFixtureCache();
   }
 
   return ops.length;

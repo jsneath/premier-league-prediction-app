@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import PredictionForm from "../components/PredictionForm";
 import SeasonTrack from "../components/SeasonTrack";
-import api from "../api/axios";
+import { getWeekFixtures } from "../api/fixtures";
 
 function Predictions() {
   const { matchweek } = useParams();
@@ -14,24 +14,31 @@ function Predictions() {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    if (!authLoading && !user) {
+    if (authLoading) return;
+    if (!user) {
       navigate("/login");
       return;
     }
 
-    api
-      .get(`/api/fixtures?matchweek=${matchweek}`)
-      .then((res) => {
-        setFixtures(res.data);
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    getWeekFixtures(matchweek)
+      .then((data) => {
+        if (cancelled) return;
+        setFixtures(data);
         setLoading(false);
       })
       .catch((err) => {
+        if (cancelled) return;
         setError(
           err.response?.data?.message ||
             "Could not load fixtures for this matchweek"
         );
         setLoading(false);
       });
+
+    return () => { cancelled = true; };
   }, [matchweek, user, authLoading, navigate]);
 
   if (authLoading || loading) {
