@@ -10,12 +10,30 @@ const verifyToken = require("./verifyToken");
 const { usernameFilter, sameUsername } = require("../utils/username");
 const router = express.Router();
 
-// Rate limiter for login
-const loginLimiter = rateLimit({
+// Rate limiters for login. Only wrong passwords (401s) count, so signing in
+// successfully, or a server hiccup, never uses up anyone's attempts.
+const loginLimitOptions = {
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 5, // 5 attempts per IP
-  message: "Too many login attempts, please try again later",
+  skipSuccessfulRequests: true,
+  requestWasSuccessful: (req, res) => res.statusCode !== 401,
+  message: {
+    message: "Too many wrong passwords. Please wait 15 minutes or reset your password.",
+  },
+};
+
+// Per account + IP, so friends who appear to share an IP (same wifi, mobile
+// network or proxy) can't lock each other out.
+const loginLimiter = rateLimit({
+  ...loginLimitOptions,
+  max: 10,
+  keyGenerator: (req) => {
+    const name = req.body?.username;
+    return `${req.ip}|${typeof name === "string" ? name.trim().toLowerCase() : ""}`;
+  },
 });
+
+// Wider net per IP, to stop someone guessing across lots of accounts.
+const loginIpLimiter = rateLimit({ ...loginLimitOptions, max: 50 });
 
 // Rate limiter for registration
 const registerLimiter = rateLimit({
@@ -100,7 +118,7 @@ router.post(
 );
 
 // Login route
-router.post("/login", loginLimiter, async (req, res) => {
+router.post("/login", loginIpLimiter, loginLimiter, async (req, res) => {
   try {
     const { username, password } = req.body;
     // Must be strings — objects here would become MongoDB query operators

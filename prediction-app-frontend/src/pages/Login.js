@@ -22,7 +22,13 @@ function Login() {
       await login(username, password);
       navigate("/fixtures");
     } catch (err) {
-      setError(err.response?.data?.message || err.response?.data?.msg || "Login failed");
+      setError(
+        err.response?.data?.message ||
+        err.response?.data?.msg ||
+        (err.response
+          ? "Login failed"
+          : "Can't reach the server. It may be waking up, so try again in a minute.")
+      );
     } finally { setLoading(false); }
   };
 
